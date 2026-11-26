@@ -3,6 +3,33 @@
 This document contains our architecture work for the core features
 Song Upload, Catalogue Search and Audio Streaming (see `features.md`).
 
+## Contents
+
+- [Task 2: Architecture decomposition](#task-2-architecture-decomposition)
+  - [Why we split the modules like this](#why-we-split-the-modules-like-this)
+  - [Shared modules](#shared-modules)
+- [Task 3: Dependencies](#task-3-dependencies)
+  - [Main design choices](#main-design-choices)
+- [C4 model](#c4-model)
+  - [Level 1: System Context](#level-1-system-context)
+  - [Level 2: Containers](#level-2-containers)
+  - [Level 3: Components](#level-3-components)
+    - [Artist Portal](#artist-portal)
+    - [Listener App](#listener-app)
+    - [Song Management Service](#song-management-service)
+    - [Media Processing Worker](#media-processing-worker)
+    - [Search Service](#search-service)
+    - [Catalogue Sync Worker](#catalogue-sync-worker)
+    - [Streaming Service](#streaming-service)
+  - [Assignment of responsibilities](#assignment-of-responsibilities)
+  - [Deployment](#deployment)
+    - [Production](#production)
+    - [Development](#development)
+  - [Dynamic views](#dynamic-views)
+    - [Song Upload](#song-upload)
+    - [Catalogue Search](#catalogue-search)
+    - [Audio Streaming](#audio-streaming)
+
 ## Task 2: Architecture decomposition
 
 For each business area (one per core feature), we placed every responsibility in a layer
@@ -63,13 +90,13 @@ Diagram: [Task 3 - Dependencies (Lucidchart, page 2)](https://lucid.app/lucidcha
 
 ![C4 Level 2 - Containers](data/c4_containers.png)
 
-Changes after the teacher's feedback (19/11):
+Main points of the container diagram:
 
-- The artist uses a **Song Management Service**, not only an upload service: it uploads, edits and deletes songs.
-- The **Processing Queue** sends the uploads to the **Media Processing Worker** (the arrow goes from the queue to the worker).
+- The artist uses a **Song Management Service**: it uploads, edits and deletes songs.
+- The **Processing Queue** sends the uploads to the **Media Processing Worker**.
 - The **Song Management Service** saves the original files in the File Storage; the queue only carries a reference to
   the upload, and the Media Processing Worker reads the original files from the File Storage.
-- A new **Catalogue Sync Worker** checks the Catalogue Database for new and deleted songs and play counts,
+- The **Catalogue Sync Worker** checks the Catalogue Database for new and deleted songs and play counts,
   and updates the Search Index (see Level 3 below).
 
 Why the Catalogue Sync Worker is a separate container (and not a component of the Search Service):

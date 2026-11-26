@@ -172,7 +172,7 @@ As a listener, I want to play songs directly from the internet so that I can lis
 
 ### Feature: Playlists
 
-> Kept as a record from when the team had 4 members. The architecture covers only the 3 features above.
+> Outside the architecture scope: the architecture covers only the 3 features above.
 
 As a listener, I want to create playlists, add or remove songs and choose who can see them so that I can organize my music and share it if I want.
 
