@@ -1,4 +1,4 @@
-# Music Streaming System – Architecture (first draft)
+# Music Streaming System – Architecture
 
 This document contains our architecture work for the core features
 Song Upload, Catalogue Search and Audio Streaming (see `features.md`).
@@ -81,27 +81,29 @@ Why the Catalogue Sync Worker is a separate container (and not a component of th
 - If the worker stops, search still works; the index is only a bit late.
 - The Song Management Service and the Streaming Service do not need to know about search: they only write to the Catalogue Database.
 
-### Which modules are in which container
-
-| Container                                                                                        | Modules                                                     |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Artist Portal (web application)                                                                  | Artist Portal                                               |
-| Listener App (web / mobile app)                                                                  | Search Screen, Player App                                   |
-| Song Management Service (backend service)                                                        | Upload Manager, Publication Notifier, Audit Logger          |
-| Media Processing Worker (background worker)                                                      | Media Processor                                             |
-| Search Service (backend service)                                                                 | Search Engine, Search Log                                   |
-| Catalogue Sync Worker (background worker)                                                        | Catalogue Change Detector, Index Updater                    |
-| Streaming Service (backend service)                                                              | Access Checker, Stream Provider, Play Counter, Play History |
-| Processing Queue (message queue)                                                                 | Processing Queue                                            |
-| Search Index (search database)                                                                   | Search Index                                                |
-| Audio Delivery Network (content delivery network)                                                | Audio Delivery Network                                      |
-| Catalogue Database, File Storage, Audit Log Database, Search Log Database, Play History Database | Catalogue Repository, Media Storage and the logs' storage   |
-
 ### Level 3: Components
 
-We show the component diagrams of the three containers with the most important responsibilities:
-the Song Management Service (core of Song Upload), the Catalogue Sync Worker (keeps search up to date)
-and the Streaming Service (core of Audio Streaming). The other containers have component diagrams in Lucid.
+There is one component diagram for each application container of the L2 diagram.
+The other L2 containers store or carry data (Processing Queue, Search Index, Audio Delivery Network,
+Catalogue Database, File Storage, Audit Log Database, Search Log Database, Play History Database):
+they are technical services that we configure, not code that we write, so they have no components.
+
+#### Artist Portal
+
+![C4 Level 3 - Artist Portal](data/c4_components_artist_portal.png)
+
+- **Upload Form**: lets the artist choose the files and fill in the song information; shows the progress and the result.
+- **Song Editor**: edits and deletes the artist's songs.
+- **Upload Client**: sends the files in small parts and continues after connection problems.
+
+#### Listener App
+
+![C4 Level 3 - Listener App](data/c4_components_listener_app.png)
+
+- **Search Screen**: search box, suggestions while typing and results.
+- **Player Screen**: playback controls (play, pause, jump, skip).
+- **Playback Client**: asks the Streaming Service for audio links and reports plays.
+- **Audio Engine**: loads parts in advance, decodes the audio, adapts the quality and the volume, continues after short connection problems.
 
 #### Song Management Service
 
@@ -114,6 +116,26 @@ and the Streaming Service (core of Audio Streaming). The other containers have c
 - **Upload Scheduler**: puts the upload in the Processing Queue.
 - **Publication Notifier**: receives the end of processing and updates the song status (published or failed).
 - **Audit Logger**: records uploads and song changes in the Audit Log Database.
+
+#### Media Processing Worker
+
+![C4 Level 3 - Media Processing Worker](data/c4_components_media_worker.png)
+
+- **Upload Consumer**: takes the next upload from the Processing Queue, runs the processing steps and reports the end of processing.
+- **Audio Converter**: converts the audio into streaming formats and qualities.
+- **Loudness Analyzer**: measures the volume level and calculates the volume adjustment.
+- **Image Resizer**: creates several sizes of the cover image.
+- **Media Files Handler**: reads the original files from the File Storage and saves the processed files.
+
+#### Search Service
+
+![C4 Level 3 - Search Service](data/c4_components_search.png)
+
+- **Search API**: receives search texts and chosen results; returns suggestions and results.
+- **Query Processor**: cleans the search text and handles spelling mistakes.
+- **Search Engine**: finds matching songs, artists and albums, and suggestions, in the Search Index.
+- **Result Ranker**: orders by match and popularity, hides unavailable songs, groups by type and splits into pages.
+- **Search Logger**: records search texts and chosen results in the Search Log Database.
 
 #### Catalogue Sync Worker
 
@@ -131,6 +153,58 @@ and the Streaming Service (core of Audio Streaming). The other containers have c
 - **Stream Provider**: finds the audio files and creates temporary, secure links to the Audio Delivery Network.
 - **Play History Recorder**: saves each play (listener, song, time, duration) in the Play History Database.
 - **Play Counter**: counts a play only after 30 seconds and updates the play counts in the Catalogue Database.
+
+### Assignment of responsibilities
+
+Each group of responsibilities from `features.md` and the containers and components that take it.
+
+**Song Upload**
+
+| Responsibilities (features.md) | Container | Components |
+| --- | --- | --- |
+| Upload (steps 1, 3): form and progress | Artist Portal | Upload Form |
+| Upload (steps 1, 3): continue after a connection problem | Artist Portal, Song Management Service | Upload Client, Song API |
+| Upload (steps 1, 3): receive the files | Song Management Service | Song API |
+| Upload (steps 1, 3): check that the user is an artist | Song Management Service | Artist Checker (with User Accounts) |
+| Upload (steps 1, 3): check the audio file and the cover image | Song Management Service | File Validator |
+| Song information (step 2): check the information and the ISRC, link to artist and album | Song Management Service | Song Information Manager |
+| Audio processing (steps 4, 5): queue and background processing | Song Management Service, Processing Queue, Media Processing Worker | Upload Scheduler, Upload Consumer |
+| Audio processing (steps 4, 5): convert the audio | Media Processing Worker | Audio Converter |
+| Audio processing (steps 4, 5): volume level and adjustment | Media Processing Worker | Loudness Analyzer |
+| Audio processing (steps 4, 5): sizes of the cover image | Media Processing Worker | Image Resizer |
+| Storage (step 6): save the audio files and images | Media Processing Worker, File Storage | Media Files Handler |
+| Storage (step 6): save the song in the catalogue | Song Management Service, Catalogue Database | Song Information Manager |
+| Publishing (step 7): tell the artist the result | Song Management Service, Artist Portal | Publication Notifier, Upload Form |
+| Publishing (step 7): audit log | Song Management Service, Audit Log Database | Audit Logger |
+
+**Catalogue Search**
+
+| Responsibilities (features.md) | Container | Components |
+| --- | --- | --- |
+| Search input (steps 1, 2): receive the text, suggestions while typing | Listener App, Search Service | Search Screen, Search API, Search Engine |
+| Search processing (step 3): clean the text, spelling mistakes | Search Service | Query Processor |
+| Search processing (step 3): find matches in the search index | Search Service, Search Index | Search Engine |
+| Ordering & filtering (step 4): order, hide unavailable songs, group by type | Search Service | Result Ranker |
+| Result display (steps 5, 6): extra information and cover images | Search Service, Search Index | Search Engine (the index keeps this information) |
+| Result display (steps 5, 6): split into pages | Search Service | Result Ranker |
+| Result display (steps 5, 6): show the results | Listener App | Search Screen |
+| Search history (step 7): record searches and choices | Search Service, Search Log Database | Search Logger |
+| Search index (step 8): detect new, deleted and unpublished songs, update popularity | Catalogue Sync Worker | Catalogue Change Detector, Index Updater |
+| Search index (step 8): save the index and keep it available | Search Index | – |
+
+**Audio Streaming**
+
+| Responsibilities (features.md) | Container | Components |
+| --- | --- | --- |
+| Access check (steps 2, 3): login, availability, one device at a time | Streaming Service | Access Checker (with User Accounts and the Catalogue Database) |
+| Audio delivery (steps 4, 5): find the audio files, temporary secure links | Streaming Service | Stream Provider |
+| Audio delivery (steps 4, 5): send the audio in small parts, cache close to listeners | Audio Delivery Network | – |
+| Audio delivery (steps 4, 5): change the quality with the internet speed | Listener App | Audio Engine |
+| Player (steps 5, 6): load in advance, decode, volume adjustment, continue after short cuts | Listener App | Audio Engine |
+| Player (steps 5, 6): playback controls | Listener App | Player Screen |
+| Play statistics (step 7): save each play | Streaming Service, Play History Database | Playback Client, Playback API, Play History Recorder |
+| Play statistics (step 7): count a play after 30 s, update play counts | Streaming Service, Catalogue Database | Play Counter |
+| Play statistics (step 7): send play counts to the search | Catalogue Sync Worker | Catalogue Change Detector, Index Updater |
 
 Lucid diagrams: [C4 model (Lucidchart, pages 3 to 16)](https://lucid.app/lucidchart/8a13cb37-50fd-452a-9b3b-f8d91db97765/view)
 

@@ -7,7 +7,7 @@
 | 1   | Song upload (artist portal)      | x    |
 | 2   | Catalogue search                 | x    |
 | 3   | Audio streaming                  | x    |
-| 4   | Playlists                        | x    |
+| 4   | Playlists (not in the architecture, see below) | x    |
 | 5   | User accounts & login            |      |
 | 6   | Payment & Premium                |      |
 | 7   | Group listening                  |      |
@@ -171,6 +171,8 @@ As a listener, I want to play songs directly from the internet so that I can lis
 ---
 
 ### Feature: Playlists
+
+> Kept as a record from when the team had 4 members. The architecture covers only the 3 features above.
 
 As a listener, I want to create playlists, add or remove songs and choose who can see them so that I can organize my music and share it if I want.
 
